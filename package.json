@@ -1,0 +1,9 @@
+{
+  "name": "rallon-geo",
+  "version": "1.0.0",
+  "description": "2026 Orbea Rallon geometry calculator: links, flip chip, headset cups, chainstays, forks and shock stroke",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": "20.x" },
+  "license": "MIT"
+}

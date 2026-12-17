@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rallon Geo Calculator</title>
+<meta name="claude:search" content="A geometry calculator for the 2026 Orbea Rallon frame. Pick size, GravityLink (enduro 29, enduro mullet or DH), flip chip, headset cup, chainstay, fork and shock stroke, and see head angle, reach, stack, BB height, wheelbase and travel against the stock enduro or DH bike. A spec-sheet style workbench with a settings rail and a geometry table, like a bike geometry chart or configurator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Same workbench layout as the Levo 4 calculator: settings rail left, geometry readout right, notes below */
+:root{
+  --bg:#f2f4f6; --panel:#ffffff; --ink:#161b20; --muted:#5b6670; --line:#d5dbe0;
+  --accent:#1d4f73; --accent-ink:#ffffff; --accent-soft:#e1ebf2; --up:#1f6e9c; --down:#a8562a; --warn:#9a6a00; --warn-bg:#fbf3dd;
+  --f-display:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#11151a; --panel:#181e25; --ink:#e3e9ee; --muted:#96a3ae; --line:#2a333c;
+  --accent:#7db3d9; --accent-ink:#0e151b; --accent-soft:#1f2e3a; --up:#7ab8de; --down:#e39a6f; --warn:#e2b44a; --warn-bg:#2d2715; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#11151a; --panel:#181e25; --ink:#e3e9ee; --muted:#96a3ae; --line:#2a333c;
+  --accent:#7db3d9; --accent-ink:#0e151b; --accent-soft:#1f2e3a; --up:#7ab8de; --down:#e39a6f; --warn:#e2b44a; --warn-bg:#2d2715; color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--f-body);padding:24px 16px 48px;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wrap{max-width:1080px;margin:0 auto;display:grid;gap:20px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 20px}
+h1{font:700 1.9rem/1.1 var(--f-display);margin:0;letter-spacing:.01em;text-wrap:balance}
+.sub{color:var(--muted);margin:4px 0 0;font-size:.92rem}
+.reset{font:600 .85rem var(--f-body);background:transparent;color:var(--accent);border:1.5px solid var(--accent);border-radius:6px;padding:10px 14px;min-height:44px;cursor:pointer}
+.reset:hover{background:var(--accent-soft)}
+.grid{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:820px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
+.ctl{display:grid;gap:7px;padding-block:12px;border-top:1px solid var(--line)}
+.ctl:first-child{border-top:0;padding-top:0}
+.lbl{display:flex;justify-content:space-between;gap:8px;font:600 .8rem var(--f-body);color:var(--muted)}
+.lbl em{font-style:normal;font-weight:500}
+.seg{display:flex;flex-wrap:wrap;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:3px}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label{flex:1 1 0;min-width:max-content;display:flex;align-items:center;justify-content:center;min-height:44px;text-align:center;padding:6px 8px;border-radius:6px;cursor:pointer;font:500 .88rem/1.2 var(--f-body);color:var(--ink);-webkit-tap-highlight-color:transparent}
+.seg input:checked+label{background:var(--accent);color:var(--accent-ink)}
+.seg input:focus-visible+label{outline:2px solid var(--accent);outline-offset:2px}
+.seg input:disabled+label{opacity:.35;cursor:not-allowed}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field{display:flex;align-items:center;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:4px 8px;min-height:44px}
+.field input,.field select{flex:1;min-width:0;background:transparent;border:0;color:var(--ink);font:500 16px var(--f-mono);padding:4px 0}
+.field input:focus,.field select:focus{outline:none}
+.field input[readonly]{color:var(--muted);cursor:default}
+#fmodel{font-family:var(--f-body)}
+.field:focus-within{border-color:var(--accent)}
+.field span{color:var(--muted);font:.8rem var(--f-mono)}
+.hint{font-size:.82rem;color:var(--muted);margin:0}
+.warn{font-size:.84rem;background:var(--warn-bg);color:var(--warn);border-radius:6px;padding:8px 10px;margin:0}
+.config{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.chip{font:500 .78rem var(--f-mono);border:1px solid var(--line);border-radius:999px;padding:3px 9px;color:var(--muted)}
+.chip.src{border-color:var(--accent);color:var(--accent)}
+.hero{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.hero div{border-top:3px solid var(--accent);padding-top:8px}
+.hero b{display:block;font:600 1.7rem/1.1 var(--f-mono);font-variant-numeric:tabular-nums}
+.hero small{color:var(--muted);font-size:.8rem}
+.hero i{font-style:normal;font:500 .8rem var(--f-mono);display:block;margin-top:2px}
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+thead th{font:600 .8rem var(--f-body);color:var(--muted)}
+td{font:500 .92rem var(--f-mono)}
+td:first-child{font:500 .92rem var(--f-body)}
+td.d{font-size:.84rem}
+.pos{color:var(--up)}.neg{color:var(--down)}.zero{color:var(--muted)}
+.tag{font:500 .72rem var(--f-mono);color:var(--muted)}
+.notes{display:grid;gap:18px}
+.notes h2{font:600 1.25rem var(--f-display);margin:0;letter-spacing:.02em}
+.notes dl{margin:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px 32px}
+.notes dt{font:600 .82rem var(--f-body);color:var(--accent);margin:0 0 4px}
+.notes dd{margin:0;font-size:.92rem;line-height:1.6;max-width:62ch;text-wrap:pretty}
+.notes dd+dd{margin-top:6px}
+.notes table{margin-top:6px}
+.notes td,.notes th{font-size:.82rem;padding:5px 4px}
+@media (max-width:820px){.notes dl{grid-template-columns:1fr}}
+.sticky{display:none}
+@media (max-width:820px){
+  body{padding-top:16px}
+  h1{font-size:1.6rem}
+  .panel{padding:14px}
+  .sticky{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;position:sticky;top:0;z-index:5;
+    background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;box-shadow:0 6px 16px -10px rgba(0,0,0,.35)}
+  .sticky small{display:block;color:var(--muted);font:600 .7rem var(--f-body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sticky b{display:block;font:600 1.05rem/1.2 var(--f-mono);font-variant-numeric:tabular-nums}
+  .sticky i{display:block;font:500 .72rem var(--f-mono);font-style:normal}
+  .hero{display:none}
+  th,td{padding:7px 4px}
+  td,td:first-child{font-size:.86rem}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Rallon Geo Calculator</h1>
+      <p class="sub">2026 Orbea Rallon frame · enduro and DH GravityLinks · static, unsagged geometry</p>
+    </div>
+    <button class="reset" id="reset" type="button">Reset to stock</button>
+  </header>
+
+  <div class="sticky" id="sticky" aria-hidden="true"></div>
+
+  <div class="grid">
+    <form class="panel" id="form" autocomplete="off">
+      <div class="ctl">
+        <div class="lbl">Compare against</div>
+        <div class="seg" id="model"></div>
+        <p class="hint" id="modelHint"></p>
+      </div>
+      <div class="ctl">
+        <div class="lbl">Frame size</div>
+        <div class="seg" id="size"></div>
+      </div>
+      <div class="ctl">
+        <div class="lbl">GravityLink <em id="travelNote"></em></div>
+        <div class="seg" id="link"></div>
+        <p class="hint" id="linkHint"></p>
+      </div>
+      <div class="ctl">
+        <div class="lbl">Flip chip: geometry</div>
+        <div class="seg" id="chip"></div>
+        <div class="lbl">Flip chip: progression <em id="progNote"></em></div>
+        <div class="seg" id="prog"></div>
+      </div>
+      <div class="ctl">
+        <div class="lbl">Headset cup</div>
+        <div class="seg" id="cup"></div>
+        <p class="hint">Orbea's offset cup is ±0.75°. Once the bike settles on its wheels, the head angle moves about ±0.55°; the notes explain why.</p>
+      </div>
+      <div class="ctl">
+        <div class="lbl">Chainstay</div>
+        <div class="seg" id="cs"></div>
+      </div>
+      <div class="ctl">
+        <div class="lbl">Shock stroke <em id="shockNote"></em></div>
+        <div class="seg" id="stroke"></div>
+        <p class="hint" id="strokeHint"></p>
+      </div>
+      <div class="ctl">
+        <div class="lbl"><label for="fmodel">Fork</label></div>
+        <label class="field"><select id="fmodel"></select></label>
+        <div class="lbl">Travel <em id="travelAvail"></em></div>
+        <div class="seg" id="fork"></div>
+        <div class="row2">
+          <label class="field" for="a2c" title="Axle-to-crown length"><span>A2C</span><input id="a2c" type="number" inputmode="decimal" step="0.1" min="500" max="650"><span>mm</span></label>
+          <label class="field" for="offset"><span>Offset</span><select id="offset"></select><input id="offsetCustom" type="number" inputmode="decimal" step="1" min="30" max="60" hidden><span>mm</span></label>
+        </div>
+        <p class="hint" id="a2cHint"></p>
+        <p class="warn" id="warn" hidden></p>
+      </div>
+    </form>
+
+    <section class="panel" aria-live="polite">
+      <div class="config" id="config"></div>
+      <div class="hero" id="hero"></div>
+      <div class="tbl">
+        <table>
+          <thead><tr><th>Measurement</th><th>Your setup</th><th>vs stock</th><th id="baseHead">Stock</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel notes">
+    <h2>How the numbers are made</h2>
+    <dl>
+      <div>
+        <dt>What Orbea publishes</dt>
+        <dd>Two charts: the enduro bike (29" link, High chip, neutral cup, 442 mm stays, 180 mm fork, 44 mm offset) and the DH bike (DH link, mixed wheels, neutral cup, short stays, 203 mm dual-crown fork, 52 mm offset). Orbea's online configurator adds more combinations; Bike Insights has captured two of them: 29 / High / neutral / 450 stays, and mullet / Low / slack / 450 stays.</dd>
+        <dd>A setup that matches one of those is tagged with its source. Everything else is calculated from the enduro chart.</dd>
+      </div>
+      <div>
+        <dt>The model</dt>
+        <dd>The frame is rigid. Each setting moves either the rear axle (link, chip, wheel size, stays) or the front axle (fork, offset, cup) relative to the frame, and the bike is then set back down on both wheels. Reach, stack, head and seat angles, BB height and wheelbase all come out of that one rotation.</dd>
+        <dd>Checked against every published combination in all four sizes, it lands within 0.1° on every angle and 1.6 mm on every length, except front center on the mullet configurator setup, which is 2.2 mm short.</dd>
+      </div>
+      <div>
+        <dt>Flip chip and links</dt>
+        <dd>Orbea: Low is −0.5° and −7 mm BB. In the model that's the rear axle sitting 11 mm higher in the frame. The mullet enduro link puts the 27.5" rear axle almost exactly where the 29" link puts a 29" one (+0.3 mm), so geometry barely changes between them.</dd>
+        <dd>The DH link with its mullet rear also matches the 29" enduro link in High (+0.2 mm). Nearly all of the difference between Orbea's two charts is the taller 203 mm DH fork. The DH link's chip changes progression only.</dd>
+      </div>
+      <div>
+        <dt>Headset cup</dt>
+        <dd>The offset lower cup tips the steering axis 0.75° about the top of the head tube. That also moves the front axle up or down, which tips the whole bike back about 0.2° the other way. Net: about ±0.55° head angle, ±2.3 mm reach, ∓1.7 mm stack and ±8 mm wheelbase. That's what reproduces Orbea's mullet / Low / slack numbers, and it agrees with Freehub's measured 63.3–64.4° range around the DH bike's 63.8°.</dd>
+      </div>
+      <div>
+        <dt>Fork length</dt>
+        <dd>Orbea's enduro chart works out to 588.7 mm from the bottom of the head tube to the axle. The calculator treats that as the Fox 38 180 Orbea specs (593.7 mm A2C) and moves the front axle by the difference in A2C for any other fork. If Orbea actually drew the chart around a different fork, every result shifts the same way, at about 0.04° per mm.</dd>
+        <dd>The DH chart's dual-crown 203 works out to 14.8 mm longer than that, shown here as an equivalent 608.5 mm A2C. A ZEB 190 (606 mm) is 2.5 mm shorter.</dd>
+      </div>
+      <div>
+        <dt>Rear travel</dt>
+        <dd>Orbea: 170 mm from 205×62.5 (enduro) and 200 mm from 225×75 (DH). Shorter strokes come off the end of the travel, where leverage is lowest. The estimate uses a straight-line leverage curve that falls by the chip's progression (22.5 / 27.5% enduro, 25 / 30% DH). Treat it as ±2 mm.</dd>
+      </div>
+      <div class="wide">
+        <dt>Estimates and limits</dt>
+        <dd>Standover moves only with BB height here; it's an estimate. Trail uses Orbea's implied 29" front wheel radius (380.5 mm); a bigger front tire adds a little. The DH link only takes a mixed-wheel setup. A 205×65 on the enduro link and a 225 longer than 75 on the DH link over-stroke the frame, and Orbea doesn't list them.</dd>
+        <dd>Sources: Orbea's charts as published by Bikometry and Bike Insights, Orbea's own adjustment specs (±0.75° cups, 0.5° / 7 mm chip, 442 or 450 stays), Freehub and Pinkbike reviews, Fox and SRAM fork A2C specs.</dd>
+      </div>
+    </dl>
+  </section>
+</div>
+
+<script>
+{
+const SIZES=["S","M","L","XL"];
+// Orbea enduro chart: 29" link, High chip, neutral cup, 442 stays, 180 fork / 44 offset
+const CH={reach:[430,455,478,505],stack:[629.2,638.2,647.2,656.2],ha:64.25,sta:[79.9,79.4,79.1,78.8],
+  wb:[1209.9,1239.3,1266.6,1298.0],drop:28,htl:[100,110,120,130],st:[400,405,410,420],so:[763,756,758,763]};
+const R29=380.5, REF_A2C=593.7;          // Orbea's implied 29" radius; chart fork treated as Fox 38 180
+const CHIP_DY=11.058, CUP_D0=0.75;
+const LINKS={e29:{dy:0,csAdj:0,name:"Enduro 29",short:"Enduro 29 link"},
+  emx:{dy:0.3,csAdj:-0.8,name:"Enduro mullet",short:"Enduro mullet link"},
+  dh:{dy:0.24,csAdj:-2.1,name:"DH (mullet)",short:"DH link"}};
+const STROKES={enduro:{len:205,full:170,max:62.5,opts:[57.5,60,62.5,65],prog:{lin:.225,prog:.275}},
+  dh:{len:225,full:200,max:75,opts:[67.5,70,72.5,75],prog:{lin:.25,prog:.30}}};
+const FORKS={
+ orbea:{name:"Orbea chart fork (Fox 38 180)",short:"Fox 38",a2c:{170:583.7,180:593.7},offsets:[44],
+   note:"The fork Orbea's enduro chart is built around, taken as a 2021–26 Fox 38 (593.7 mm A2C at 180)."},
+ zeb:{name:"RockShox ZEB",short:"ZEB",a2c:{150:566,160:576,170:586,180:596,190:606},offsets:[44,51],
+   note:"SRAM spec sheet, ZEB 29."},
+ fox38a:{name:"Fox 38 (2021–26)",short:"Fox 38 '21–26",a2c:{150:563.7,160:573.7,170:583.7,180:593.7},offsets:[44],
+   note:"Fox spec sheet, 2021–26 38."},
+ fox38b:{name:"Fox 38 (2027)",short:"Fox 38 '27",a2c:{160:578.6,170:588.6,180:598.6},offsets:[44],
+   note:"Fox spec sheet, MY27 38: about 5 mm taller than the 2021–26 38 at the same travel."},
+ fox40:{name:"Fox 40 203 (Orbea DH chart)",short:"Fox 40",a2c:{203:608.5},offsets:[52,44,48,56],
+   note:"Dual crown. 608.5 mm is the single-crown-equivalent length worked out from Orbea's DH chart, not Fox's own A2C figure."},
+ custom:{name:"Custom: enter A2C and offset",short:"Custom fork",a2c:{150:null,160:null,170:null,180:null,190:null,203:null},offsets:[],
+   note:"Enter your fork's axle-to-crown and offset. Travel is for reference; the A2C drives the geometry."}};
+const STOCK={enduro:{link:"e29",chip:"high",prog:"prog",cup:0,cs:"short",stroke:62.5,fmodel:"orbea",fork:180,offset:44},
+  dh:{link:"dh",chip:"high",prog:"prog",cup:0,cs:"short",stroke:75,fmodel:"fox40",fork:203,offset:52}};
+const rad=d=>d*Math.PI/180, deg=r=>r*180/Math.PI;
+const $=id=>document.getElementById(id);
+const val=n=>document.querySelector(`input[name="${n}"]:checked`).value;
+
+function seg(id,name,opts,v){
+  $(id).innerHTML=opts.map(([o,t])=>`<input type="radio" name="${name}" id="${name}-${String(o).replace('.','_')}" value="${o}" ${String(o)===String(v)?"checked":""}><label for="${name}-${String(o).replace('.','_')}">${t}</label>`).join("");
+}
+seg("model","model",[["enduro","Enduro stock"],["dh","DH stock"]],"enduro");
+seg("size","size",SIZES.map(s=>[s,s]),"L");
+seg("link","link",Object.entries(LINKS).map(([k,l])=>[k,l.name]),"e29");
+seg("chip","chip",[["high","High"],["low","Low"]],"high");
+seg("prog","prog",[["lin","Linear"],["prog","Progressive"]],"prog");
+seg("cup","cup",[[-1,"Slack −0.75°"],[0,"Neutral"],[1,"Steep +0.75°"]],0);
+seg("cs","cs",[["short","Short 442"],["long","Long 450"]],"short");
+$("fmodel").innerHTML=Object.entries(FORKS).map(([k,f])=>`<option value="${k}">${f.name}</option>`).join("");
+$("fmodel").value="orbea";
+
+let lastA2C=593.7,lastOffset=44;
+const travels=m=>Object.keys(FORKS[m].a2c).map(Number);
+function buildFork(keep){
+  const m=$("fmodel").value,F=FORKS[m],tr=travels(m);
+  const t=tr.includes(keep)?keep:tr.reduce((a,b)=>Math.abs(b-keep)<Math.abs(a-keep)?b:a);
+  seg("fork","fork",tr.map(f=>[f,f]),t);
+  const custom=m==="custom";
+  $("offset").hidden=custom; $("offsetCustom").hidden=!custom;
+  if(!custom){const prev=+$("offset").value||44;
+    $("offset").innerHTML=F.offsets.map(o=>`<option>${o}</option>`).join("");
+    $("offset").value=F.offsets.includes(prev)?prev:F.offsets[0];}
+  $("a2c").readOnly=!custom;
+  $("travelAvail").textContent=custom?"":`${F.short}: ${tr.join(" / ")} mm`;
+}
+function buildStroke(keep){
+  const S=STROKES[val("link")==="dh"?"dh":"enduro"];
+  const v=S.opts.includes(keep)?keep:S.max;
+  seg("stroke","stroke",S.opts.map(o=>[o,`${S.len}×${o}`]),v);
+}
+buildFork(180); buildStroke(62.5);
+
+function state(){
+  return {model:val("model"),size:val("size"),link:val("link"),chip:val("chip"),prog:val("prog"),cup:+val("cup"),cs:val("cs"),
+    stroke:+val("stroke"),fork:+val("fork"),fmodel:$("fmodel").value,a2c:+$("a2c").value,
+    offset:$("fmodel").value==="custom"?+$("offsetCustom").value:+$("offset").value};
+}
+function rearTravel(link,stroke,prog){
+  const S=STROKES[link==="dh"?"dh":"enduro"],p=S.prog[prog];
+  const a=(S.full/S.max)/(1-p/2);
+  return a*(stroke-p*stroke*stroke/(2*S.max));
+}
+function compute(s){
+  const i=SIZES.indexOf(s.size), L=LINKS[s.link];
+  const T=[CH.reach[i],CH.stack[i]];
+  // chart front axle and fork length below the top of the head tube
+  const a0=rad(CH.ha), d0=[Math.cos(a0),-Math.sin(a0)];
+  const rx0=-Math.sqrt(442*442-CH.drop*CH.drop);
+  const F0=[CH.wb[i]+rx0,CH.drop];
+  const along=(F0[0]-T[0])*d0[0]+(F0[1]-T[1])*d0[1];
+  // cup tips the steering axis about the top of the head tube
+  const ha0=CH.ha+CUP_D0*s.cup, a=rad(ha0), d=[Math.cos(a),-Math.sin(a)], n=[Math.sin(a),Math.cos(a)];
+  const len=along+(s.a2c-REF_A2C);
+  const F=[T[0]+len*d[0]+s.offset*n[0],T[1]+len*d[1]+s.offset*n[1]];
+  const dy=L.dy+(s.link!=="dh"&&s.chip==="low"?CHIP_DY:0);
+  const cs=(s.cs==="long"?450:442)+L.csAdj;
+  const ry=CH.drop+dy, R=[-Math.sqrt(cs*cs-ry*ry),ry];
+  const tilt=Math.atan2(F[1]-R[1],F[0]-R[0]), c=Math.cos(-tilt), si=Math.sin(-tilt);
+  const rot=p=>[p[0]*c-p[1]*si,p[0]*si+p[1]*c];
+  const Tn=rot(T),Fn=rot(F),Rn=rot(R);
+  const ha=ha0+deg(tilt), sta=CH.sta[i]+deg(tilt), drop=Fn[1], bb=R29-drop;
+  return {ha,sta,reach:Tn[0],stack:Tn[1],bb,drop,cs,csh:-Rn[0],wb:Fn[0]-Rn[0],fc:Fn[0],
+    trail:(R29*Math.cos(rad(ha))-s.offset)/Math.sin(rad(ha)),ett:Tn[0]+Tn[1]/Math.tan(rad(sta)),
+    so:CH.so[i]+(bb-352.5),st:CH.st[i],htl:CH.htl[i],a2c:s.a2c,offset:s.offset,front:s.fork,
+    rear:rearTravel(s.link,s.stroke,s.prog),
+    shock:`${STROKES[s.link==="dh"?"dh":"enduro"].len}×${s.stroke}`};
+}
+function source(s){
+  const std=s.fmodel==="orbea"&&s.fork===180&&s.offset===44;
+  if(s.link==="e29"&&s.chip==="high"&&s.cup===0&&s.cs==="short"&&std)return "Orbea enduro chart";
+  if(s.link==="e29"&&s.chip==="high"&&s.cup===0&&s.cs==="long"&&std)return "Orbea configurator";
+  if(s.link==="emx"&&s.chip==="low"&&s.cup===-1&&s.cs==="long"&&std)return "Orbea configurator";
+  if(s.link==="dh"&&s.cup===0&&s.cs==="short"&&s.fmodel==="fox40"&&s.offset===52)return "Orbea DH chart";
+  return "Calculated";
+}
+const ROWS=[["ha","Head angle","°",2],["sta","Seat angle (effective)","°",1],["reach","Reach","mm",0],["stack","Stack","mm",0],
+ ["bb","BB height","mm",0],["drop","BB drop","mm",1],["cs","Chainstay","mm",0],["csh","Chainstay, horizontal","mm",0],
+ ["wb","Wheelbase","mm",0],["fc","Front center","mm",0],["trail","Trail","mm",0],["ett","Effective top tube","mm",0],
+ ["so","Standover (est.)","mm",0],["st","Seat tube","mm",0],["htl","Head tube","mm",0],
+ ["a2c","Fork axle-to-crown","mm",1],["offset","Fork offset","mm",0],["front","Fork travel","mm",0],["rear","Rear travel","mm",0]];
+const fmt=(v,p)=>Number(v).toFixed(p);
+function delta(a,b,p){
+  const t=p?Math.pow(10,-p)/2:0.5, dd=a-b;
+  if(Math.abs(dd)<t)return `<span class="zero">—</span>`;
+  return `<span class="${dd>0?"pos":"neg"}">${dd>0?"+":"−"}${fmt(Math.abs(dd),p)}</span>`;
+}
+function render(){
+  const s=state(), dh=s.link==="dh";
+  $("chip-high").disabled=dh; $("chip-low").disabled=dh;
+  if(dh&&s.chip==="low"){$("chip-high").checked=true; s.chip="high";}
+  if(s.fmodel!=="custom"){$("a2c").value=FORKS[s.fmodel].a2c[s.fork]; s.a2c=+$("a2c").value;}
+  if(!(s.a2c>0)){s.a2c=lastA2C;$("a2c").value=lastA2C}
+  if(!(s.offset>0)){s.offset=lastOffset;$("offsetCustom").value=lastOffset}
+  lastA2C=s.a2c; lastOffset=s.offset;
+  const r=compute(s);
+  const B=STOCK[s.model];
+  const base=compute({...B,size:s.size,a2c:FORKS[B.fmodel].a2c[B.fork]});
+  $("baseHead").textContent=s.model==="dh"?"DH stock":"Enduro stock";
+  $("modelHint").textContent=s.model==="dh"
+    ?"Orbea's DH bike: DH link, mixed wheels, neutral cup, short stays, 225×75, Fox 40 203 with 52 mm offset. Your settings stay; Reset loads these."
+    :"Orbea's enduro bike: 29\" link, High chip, neutral cup, 442 stays, 205×62.5, 180 fork with 44 mm offset. Your settings stay; Reset loads these.";
+  const P=STROKES[dh?"dh":"enduro"].prog;
+  $("progNote").textContent=`${Math.round(P.lin*1000)/10}% / ${Math.round(P.prog*1000)/10}%`;
+  $("travelNote").textContent=dh?"200 mm rear max":"170 mm rear max";
+  $("linkHint").textContent=dh?"27.5\" rear only. The chip on the DH link changes progression, not geometry."
+    :s.link==="emx"?"27.5\" rear. Geometry is within a fraction of a millimeter of the 29\" link."
+    :"29\" rear wheel.";
+  $("shockNote").textContent=`≈ ${fmt(r.rear,0)} mm rear`;
+  const S=STROKES[dh?"dh":"enduro"];
+  $("strokeHint").textContent=s.stroke>S.max?`Over-stroke: Orbea specs ${S.len}×${S.max}. Check tire and linkage clearance at bottom-out before riding.`
+    :s.stroke<S.max?`Shorter stroke loses travel off the end, where leverage is lowest: about ${fmt(S.full-r.rear,0)} mm less than stock.`
+    :`Orbea's spec for the ${dh?"DH":"enduro"} link.`;
+  const F=FORKS[s.fmodel];
+  const dRef=s.a2c-REF_A2C;
+  $("a2cHint").textContent=F.note+` ${fmt(Math.abs(dRef),1)} mm ${dRef>=0?"longer":"shorter"} than Orbea's enduro chart fork.`;
+  const w=[];
+  if(s.stroke>S.max)w.push(`${S.len}×${s.stroke} over-strokes the frame.`);
+  if(!dh&&s.fmodel==="fox40")w.push("Orbea pairs the dual-crown fork with the DH link.");
+  if(s.fmodel==="custom"&&(s.a2c<520||s.a2c>650))w.push("That A2C is outside any 29\" fork's range; check the number.");
+  if(dh&&s.fork<190&&s.fmodel!=="custom")w.push("Short fork for the DH link: the bike sits steep and low at the front.");
+  $("warn").hidden=!w.length; $("warn").textContent=w.join(" ");
+  const cupT={"-1":"slack cup","0":"neutral cup","1":"steep cup"}[s.cup];
+  const src=source(s);
+  $("config").innerHTML=[s.size,LINKS[s.link].short,dh?"":(s.chip==="low"?"Low chip":"High chip"),s.prog==="lin"?"Linear":"Progressive",cupT,
+    `${s.cs} stays`,r.shock,`${F.short}${s.fmodel==="custom"?"":" "+s.fork} / ${s.offset}`].filter(Boolean)
+    .map(c=>`<span class="chip">${c}</span>`).join("")+`<span class="chip src">${src}</span>`;
+  const hero=[["ha","Head angle","°",2],["reach","Reach","mm",0],["bb","BB height","mm",0],["wb","Wheelbase","mm",0]];
+  $("sticky").innerHTML=hero.map(([k,l,u,p])=>`<div><small>${l}</small><b>${fmt(r[k],k==="ha"?1:p)}</b><i>${delta(r[k],base[k],k==="ha"?1:p)}</i></div>`).join("");
+  $("hero").innerHTML=hero.map(([k,l,u,p])=>`<div><small>${l}</small><b>${fmt(r[k],p)}<span class="tag"> ${u}</span></b><i>${delta(r[k],base[k],p)}</i></div>`).join("");
+  $("rows").innerHTML=ROWS.map(([k,l,u,p])=>`<tr><td>${l}</td><td>${fmt(r[k],p)} <span class="tag">${u}</span></td><td class="d">${delta(r[k],base[k],p)}</td><td>${fmt(base[k],p)}</td></tr>`).join("")
+    +`<tr><td>Shock</td><td>${r.shock}</td><td class="d">${r.shock===base.shock?'<span class="zero">—</span>':'changed'}</td><td>${base.shock}</td></tr>`;
+}
+function applyStock(m){
+  const B=STOCK[m];
+  for(const k of ["link","chip","prog","cup","cs"]){const el=document.getElementById(`${k}-${String(B[k]).replace('.','_')}`); if(el)el.checked=true;}
+  buildStroke(B.stroke);
+  $("fmodel").value=B.fmodel; buildFork(B.fork); $("offset").value=B.offset;
+}
+$("form").addEventListener("change",e=>{
+  if(e.target.id==="fmodel"){const keep=+val("fork");
+    if(e.target.value==="custom"){$("a2c").value=lastA2C;$("offsetCustom").value=lastOffset}
+    buildFork(keep);}
+  if(e.target.name==="link"){
+    const wasDh=!$("stroke").querySelector('input[value="62.5"]');
+    if(wasDh!==(e.target.value==="dh"))buildStroke(e.target.value==="dh"?75:62.5);}
+  render();
+});
+$("a2c").addEventListener("input",()=>{if($("fmodel").value==="custom")render()});
+$("offsetCustom").addEventListener("input",render);
+$("form").addEventListener("submit",e=>e.preventDefault());
+$("reset").addEventListener("click",()=>{applyStock(val("model"));render()});
+// Open on the setup being considered: DH link, ZEB 190, size L, 225×70
+$("model-dh").checked=true;
+$("link-dh").checked=true; buildStroke(70);
+$("fmodel").value="zeb"; buildFork(190); $("offset").value=44;
+render();
+window.__compute=compute;
+}
+</script>
+</body>
+</html>
